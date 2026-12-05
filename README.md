@@ -140,3 +140,111 @@ int main(void)
     printf("%d\n", squares+rotatedSquares);
 }
 ```
+
+## --- Day 4: Perilous Pier ---
+```lean
+import Std
+
+def valid (cs : Array Char) (k : Nat) : Bool := Id.run do
+  let mut seen := Array.replicate k '?'
+  for i in [:cs.size] do
+    let c := cs[i]!
+    let j := i % k
+    if c != '?' then
+      if seen[j]! != '?' && seen[j]! != c then
+        return false
+      seen := seen.set! j c
+  return true
+
+def solve (s : String) : Nat := Id.run do
+  let cs := s.toList.toArray
+  for k in [1:cs.size + 1] do
+    if valid cs k then return k
+  return cs.size
+
+def part1 (input : String) : Nat :=
+  (input.splitOn "\n")
+    |>.map solve
+    |>.foldl (· + ·) 0
+
+def part2 (input : String) : Nat :=
+  solve (String.join ((input.splitOn "\n")))
+
+def main (args : List String) : IO Unit := do
+  let path := args.headD "input.txt"
+  let input <- IO.FS.readFile path
+
+  IO.println s!"Part 1, {part1 input}!"
+  IO.println s!"Part 2, {part2 input}!"
+```
+
+## --- Day 5: Rhythmic Factory ---
+```lean
+import Std.Data.HashSet
+
+def toOctal (n : Nat) : String :=
+  if n < 8 then toString n
+  else toOctal (n / 8) ++ toString (n % 8)
+
+def applyNum : Nat → Nat → Nat
+  -- [*9]
+  | s, 0 => s * 9
+  -- [0->3]
+  | s, 1 => (toString s).replace "0" "3" |>.toNat!
+  -- [/3]
+  | s, 2 => s/3
+  -- [*5]
+  | s, 3 => s*5
+  -- [5]
+  | s, 4 => s*10+5
+  -- [oct]
+  | s, 5 => (toOctal s) |>.toNat!
+  -- [1->9]
+  | s, 6 => (toString s).replace "1" "9" |>.toNat!
+  -- [9]
+  | s, 7 => s*10+9
+  -- [bksp]
+  | s, 8 => s/10
+  | _, _ => panic! s!"unexpected value"
+
+def anyOne : Nat := Id.run do
+  let mut s : Std.HashSet Nat := ∅
+  s := s.insert 0
+
+  for r1 in [0:9] do
+    let v1 := applyNum 0 r1
+    s := s.insert v1
+
+    for r2 in [0:9] do
+      let v2 := applyNum v1 r2
+      s := s.insert v2
+
+      for r3 in [0:9] do
+        let v3 := applyNum v2 r3
+        s := s.insert v3
+
+  return s.toList.sum
+
+def applySafe (n b : Nat) : Nat :=
+  let p := applyNum n b
+  if p > 9999 then n else p
+
+partial def treeWalk (s : Std.HashSet Nat) (c : Nat) : Std.HashSet Nat := Id.run do
+  let mut s1 := s
+
+  if (s.contains c) then
+    return s
+  else
+    s1 := s1.insert c
+    for r1 in [0:9] do
+      let c1 := applySafe c r1
+      s1 := s1.union (treeWalk s1 c1)
+  return s1
+
+def main : IO Unit := do
+    let part1 := anyOne
+    let s : Std.HashSet Nat := ∅
+    let part2 := treeWalk s 0
+    IO.println s!"Part 1, {part1}"
+    IO.println s!"Part 2, {part2.toList.sum}"
+```
